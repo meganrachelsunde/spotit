@@ -478,7 +478,11 @@
     font-weight: 600;
     border: 1px solid var(--gold-light);
     color: var(--ink);
+    text-decoration: none;
+    display: inline-block;
   }
+  a.brand-pill:active { background: var(--gold-light); }
+  .search-link { display: block; color: inherit; text-decoration: none; }
 
   .shop-grid {
     display: grid;
@@ -1134,6 +1138,15 @@ BRAND IDENTIFICATION:
 - Return ONLY the JSON array.`;
   }
 
+  // Brand pill -> Google Shopping search for that brand + this exact item
+  function brandLink(raw, item) {
+    const brand = String(raw).replace(/\(logo visible\)/i, '').replace(/^style like:\s*/i, '').trim();
+    const base = (item.search_query || item.name || '').trim();
+    const q = base.toLowerCase().includes(brand.toLowerCase()) ? base : `${brand} ${base}`;
+    const url = `https://www.google.com/search?tbm=shop&q=${encodeURIComponent(q)}`;
+    return `<a class="brand-pill" href="${url}" target="_blank" rel="noopener">${escapeHtml(raw)} ↗</a>`;
+  }
+
   function parseResponse(text) {
     let cleaned = text.trim().replace(/^```json\s*/i, '').replace(/^```\s*/, '').replace(/\s*```$/, '');
     const start = cleaned.indexOf('[');
@@ -1169,13 +1182,13 @@ BRAND IDENTIFICATION:
         ${chips ? `<div class="detail-chips">${chips}</div>` : ''}
         <div class="search-box">
           <span class="label">search for</span>
-          <div class="content">${escapeHtml(item.search_query || '—')}</div>
+          <a class="content search-link" href="https://www.google.com/search?tbm=shop&q=${encodeURIComponent(item.search_query || item.name || '')}" target="_blank" rel="noopener">${escapeHtml(item.search_query || '—')} ↗</a>
         </div>
         ${item.brand_guesses && item.brand_guesses.length ? `
           <div class="brands-box">
             <span class="label">probably from</span>
             <div class="brand-pills">
-              ${item.brand_guesses.map(b => `<span class="brand-pill">${escapeHtml(b)}</span>`).join('')}
+              ${item.brand_guesses.map(b => brandLink(b, item)).join('')}
             </div>
           </div>
         ` : ''}
@@ -1239,13 +1252,13 @@ BRAND IDENTIFICATION:
       ${chips ? `<div class="detail-chips">${chips}</div>` : ''}
       <div class="search-box">
         <span class="label">search for</span>
-        <div class="content">${escapeHtml(item.search_query || '—')}</div>
+        <a class="content search-link" href="https://www.google.com/search?tbm=shop&q=${encodeURIComponent(item.search_query || item.name || '')}" target="_blank" rel="noopener">${escapeHtml(item.search_query || '—')} ↗</a>
       </div>
       ${item.brand_guesses?.length ? `
         <div class="brands-box">
           <span class="label">probably from</span>
           <div class="brand-pills">
-            ${item.brand_guesses.map(b => `<span class="brand-pill">${escapeHtml(b)}</span>`).join('')}
+            ${item.brand_guesses.map(b => brandLink(b, item)).join('')}
           </div>
         </div>
       ` : ''}
