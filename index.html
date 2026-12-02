@@ -904,23 +904,42 @@
   resetBtn.addEventListener('click', resetDropZone);
 
   function handleFile(file) {
-    if (!file.type.startsWith('image/')) {
+    if (!file.type.startsWith('image/') && !/\.(heic|heif)$/i.test(file.name)) {
       showError("that's not a pic, silly ♡ try a jpg, png, or screenshot");
       return;
     }
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const dataUrl = e.target.result;
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      // Normalize every upload: HEIC/PNG/huge photos -> JPEG, long edge 1568px
+      // (the size Claude's vision model actually reads at; bigger gets downscaled
+      // server-side anyway and can blow past Vercel's 4.5MB request limit).
+      const MAX = 1568;
+      const scale = Math.min(1, MAX / Math.max(img.naturalWidth, img.naturalHeight));
+      const w = Math.round(img.naturalWidth * scale);
+      const h = Math.round(img.naturalHeight * scale);
+      const canvas = document.createElement('canvas');
+      canvas.width = w; canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(img, 0, 0, w, h);
+      URL.revokeObjectURL(url);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
       currentImageDataUrl = dataUrl;
       currentImageBase64 = dataUrl.split(',')[1];
-      currentImageMediaType = file.type;
+      currentImageMediaType = 'image/jpeg';
       dropZone.classList.add('has-image');
       dropZone.innerHTML = `<img src="${dataUrl}" alt="your pic" />`;
       resetBtn.classList.remove('hidden');
       updateBtn();
       hideError();
     };
-    reader.readAsDataURL(file);
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      showError("couldn't open that pic ♡ try a screenshot of it instead");
+    };
+    img.src = url;
   }
 
   function resetDropZone() {
@@ -1032,7 +1051,8 @@ function hideStatus() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           model: 'claude-sonnet-5-5',
-          max_tokens: 1000,
+          max_tokens: 2000,
+          temperature: 0,
           messages,
         }),
       });
@@ -1068,12 +1088,13 @@ function hideStatus() {
     const textPart = userText ? `\nShe also described it: "${userText}"` : '';
     return `You are a sweet, stylish big sister helping a 13-year-old girl find a piece of clothing she saw somewhere. She ${currentImageBase64 ? 'uploaded a photo' : 'described it'}.${textPart}
 
-Your job: Your job: identify the key items/pieces in the photo. This may include clothing (tops, bottoms, dresses, jackets), shoes, bags, and statement accessories (jewelry sets, hair accessories, sunglasses). Return 1 card per distinct piece. Aim for 2-5 cards total — enough to capture the outfit, but skip minor details (single rings, basic earrings, plain socks). If the photo shows just one item, return one. If it's a full outfit collage, return cards for each major piece. Pick a fun, fitting emoji for each.
+Your job: identify the key items/pieces in the photo. This may include clothing (tops, bottoms, dresses, jackets), shoes, bags, and statement accessories (jewelry sets, hair accessories, sunglasses). Return 1 card per distinct piece. Aim for 2-5 cards total — enough to capture the outfit, but skip minor details (single rings, basic earrings, plain socks). If the photo shows just one item, return one. If it's a full outfit collage, return cards for each major piece. Pick a fun, fitting emoji for each.
 
 Respond with ONLY valid JSON, no preamble, no code fences, no explanation. Format:
 
 [
   {
+    "seen": "FIRST, before anything else: describe exactly what you literally see for this piece, like a detective — where it is in the photo, exact color(s), neckline, sleeves, length, closures, pattern, stitching, hardware, any text/logo and where it is. Facts only, no guessing.",
     "emoji": "one emoji (e.g. 👗 dress, 🎀 bow-y item, 🧸 teddy-like, 👚 top, 👖 jeans, 🧥 jacket, 👟 shoes — pick the most fitting)",
     "name": "short sweet name (3-6 words)",
     "aesthetic": "one vibe, lowercase, 1-2 words (coquette, y2k, strawberry girl, clean girl, preppy, downtown, balletcore, cottagecore, mob wife, old money)",
@@ -1089,6 +1110,10 @@ Respond with ONLY valid JSON, no preamble, no code fences, no explanation. Forma
   }
 ]
 Rules:
+- LOOK BEFORE YOU NAME. Study the whole photo first, then zoom in mentally on each piece. Every field (name, details, search_query) must come from what you wrote in "seen" — never from what outfits like this usually have.
+- If something is cut off, blurry, or hidden, say so in "seen" and don't invent it.
+- Only include a piece if you can actually see it in the photo. Don't add items the outfit "probably" has.
+- The search_query must use the exact visible details (color, neckline, pattern, length), not generic words.
 - Warm and specific, not clinical.
 
 BRAND IDENTIFICATION:
@@ -1104,6 +1129,7 @@ BRAND IDENTIFICATION:
   * Preppy/classic → Ralph Lauren, Tommy Hilfiger, Lacoste, Calvin Klein, J.Crew
   * Budget-friendly trends → Shein, Cider, Brandy Melville, H&M, Zara
   * Coquette/girly → Sandy Liang, For Love & Lemons, Free People
+  These lists are a last resort, not a shortcut. If no logo, tag, or unmistakable signature design is visible, write the brands as "style like: Brand" so she knows it's a match on vibe, not a confirmed brand. Never claim a brand you can't see evidence of.
   Suggest 2-3 brands that realistically sell THIS type of item. Don't default to the trendiest brands — match the actual vibe and price tier.
 - Return ONLY the JSON array.`;
   }
