@@ -1091,11 +1091,11 @@ Respond with ONLY valid JSON, no preamble, no code fences, no explanation. Forma
 Rules:
 - Warm and specific, not clinical.
 
-BRAND IDENTIFICATION:
-- If a brand name, logo, or wordmark is CLEARLY VISIBLE in the photo (e.g., "POLO," "Nike," "Adidas," visible swoosh, visible logo, visible wordmark), name that brand as the FIRST brand_guess and add "(logo visible)" after it. Example: "Ralph Lauren Polo (logo visible)".
-- After naming a visible brand, add 1-2 similar-vibe alternatives in case she wants dupes or can't afford the original.
-- If a brand IS visible, INCLUDE the brand name in the search_query (e.g. "ralph lauren pink polo floral tee" not just "pink polo floral tee").
-- If NO brand is visible, suggest 2-3 brands from this pool that match the aesthetic: Princess Polly, Aritzia, Garage, Brandy Melville, Urban Outfitters, Edikted, Cider, Free People, Aerie, Hollister, PacSun, Sandy Liang, Lululemon, Shein, Pretty Little Thing, Adidas, Nike, Madewell, Reformation, Levi's, Abercrombie, Ralph Lauren, Tommy Hilfiger, Calvin Klein, Lacoste.
+BRAND IDENTIFICATION — accuracy over vibes:
+- You cannot tell a brand from the look of a garment. Leopard fleece is made by dozens of brands. Never present a guess as an identification.
+- Only fill "brand_guesses" with a brand if there is direct evidence IN THE IMAGE: a logo, wordmark, tag, label, signature hardware, or a brand name in a caption/watermark/text overlay (reels often show "@hollister" or "linked in bio"). Add the evidence in parentheses, e.g. "Hollister (logo on chest)" or "Aritzia (caption text)".
+- If there is no such evidence, return "brand_guesses": [] — an empty list. Do not fill it from memory or aesthetic.
+- If a brand IS evidenced, include it in the search_query. If not, make the search_query purely descriptive (color, print, fabric, garment, key details) so the shop links do the identifying.
 - Return ONLY the JSON array.`;
   }
 
@@ -1138,7 +1138,7 @@ BRAND IDENTIFICATION:
         </div>
         ${item.brand_guesses && item.brand_guesses.length ? `
           <div class="brands-box">
-            <span class="label">probably from</span>
+            <span class="label">brand seen in pic</span>
             <div class="brand-pills">
               ${item.brand_guesses.map(b => `<span class="brand-pill">${escapeHtml(b)}</span>`).join('')}
             </div>
@@ -1208,7 +1208,7 @@ BRAND IDENTIFICATION:
       </div>
       ${item.brand_guesses?.length ? `
         <div class="brands-box">
-          <span class="label">probably from</span>
+          <span class="label">brand seen in pic</span>
           <div class="brand-pills">
             ${item.brand_guesses.map(b => `<span class="brand-pill">${escapeHtml(b)}</span>`).join('')}
           </div>
